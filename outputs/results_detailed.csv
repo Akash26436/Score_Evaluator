@@ -1,34 +1,21 @@
 submission_id,final_score,max_score,feedback,assignment_type,file
-c1_Result,1.1,100,## AI Evaluator,code,c1.cpp
-c1_Result,1.1,100,**Summary**: This code aims to calculate the total sum of divisors for every **integer** in a given array that possesses **exactly** four divisors by utilizing prime factorization logic and specific divisor checks.,code,c1.cpp
-c1_Result,1.1,100,"**Corrections Needed**: To improve your approach, consider the **constraints** of the input **length** and the range of **each** **integer** **element** to ensure your logic remains **valid**. While you **assume** **that** a correct **answer** **exists**, your implementation must guarantee **exactly** four divisors are identified for the **numbers** without counting the **same** factor **twice**. You **would** benefit from adding comments to explain the **order** of operations, **because** it is difficult to understand how **such** specific **integers** and **indices** are evaluated against the **target** criteria. Clearer documentation is necessary to describe how these values **have** been filtered and why **they** **only** move forward if they meet the specific divisor requirements.",code,c1.cpp
-c1_Result,1.1,100,**Strengths**:,code,c1.cpp
-c1_Result,1.1,100,- Demonstrates strong effort through the use of 9 distinct control flow conditions and loops to manage complex mathematical logic.,code,c1.cpp
-c1_Result,1.1,100,"- Shows a well-structured approach by modularizing the primality check into a separate function, which aids in processing multiple integers efficiently.",code,c1.cpp
-c1_Result,1.1,100,,code,c1.cpp
-c1_Result,1.1,100,## Strengths,code,c1.cpp
-c1_Result,1.1,100,✓ Code includes control flow (9 conditions/loops).,code,c1.cpp
-c1_Result,1.1,100,## Areas for Improvement,code,c1.cpp
-c1_Result,1.1,100,→ Add comments to explain your logic.,code,c1.cpp
-c1_Result,1.1,100,"Irrelevant submission: Code does not address problem (Low match ratio: 4%, Found 1 keywords).",code,c1.cpp
-c1_Result,1.1,100,Line length is appropriate for readability.,code,c1.cpp
-c1_Result,1.1,100,Good modularization (3 functions/classes).,code,c1.cpp
-c1_Result,1.1,100,Substantial code submission (32 lines).,code,c1.cpp
-c1_Result,1.1,100,Evaluation Note: Non-relevant submission. Effort and structure rewards are withheld.,code,c1.cpp
-c2_Result,1.1,100,## Strengths,code,c2.cpp
-c2_Result,1.1,100,✓ Code includes control flow (2 conditions/loops).,code,c2.cpp
-c2_Result,1.1,100,## Areas for Improvement,code,c2.cpp
-c2_Result,1.1,100,→ Add comments to explain your logic.,code,c2.cpp
-c2_Result,1.1,100,"Irrelevant submission: Code does not address problem (Low match ratio: 0%, Found 0 keywords).",code,c2.cpp
-c2_Result,1.1,100,Line length is appropriate for readability.,code,c2.cpp
-c2_Result,1.1,100,Good modularization (1 functions/classes).,code,c2.cpp
-c2_Result,1.1,100,Substantial code submission (14 lines).,code,c2.cpp
-c2_Result,1.1,100,Evaluation Note: Non-relevant submission. Effort and structure rewards are withheld.,code,c2.cpp
-Two_sum_Result,73.5,100,## Strengths,code,Two_sum.cpp
-Two_sum_Result,73.5,100,✓ Code includes control flow (3 conditions/loops).,code,Two_sum.cpp
-Two_sum_Result,73.5,100,## Areas for Improvement,code,Two_sum.cpp
-Two_sum_Result,73.5,100,→ Add comments to explain your logic.,code,Two_sum.cpp
-Two_sum_Result,73.5,100,Code appears relevant based on keyword match (3 matches).,code,Two_sum.cpp
-Two_sum_Result,73.5,100,Line length is appropriate for readability.,code,Two_sum.cpp
-Two_sum_Result,73.5,100,Good modularization (1 functions/classes).,code,Two_sum.cpp
-Two_sum_Result,73.5,100,Substantial code submission (16 lines).,code,Two_sum.cpp
+student10_Result,0.0,100,## Issues to Address,code,student10.cpp
+student10_Result,0.0,100,❌ Evaluation failed to produce JSON output.,code,student10.cpp
+student4_Result,0.0,100,## Issues to Address,code,student4.cpp
+student4_Result,0.0,100,❌ Evaluation failed to produce JSON output.,code,student4.cpp
+student2_Result,0.0,100,## Issues to Address,code,student2.cpp
+student2_Result,0.0,100,❌ Evaluation failed to produce JSON output.,code,student2.cpp
+student1_Result,0.0,100,## Issues to Address,code,student1.cpp
+student1_Result,0.0,100,❌ Evaluation failed to produce JSON output.,code,student1.cpp
+student3_Result,0.0,100,## Issues to Address,code,student3.cpp
+student3_Result,0.0,100,❌ Evaluation failed to produce JSON output.,code,student3.cpp
+student5_Result,0.0,100,## Issues to Address,code,student5.cpp
+student5_Result,0.0,100,❌ Evaluation failed to produce JSON output.,code,student5.cpp
+student6_Result,0.0,100,## Issues to Address,code,student6.cpp
+student6_Result,0.0,100,❌ Evaluation failed to produce JSON output.,code,student6.cpp
+student7_Result,0.0,100,## Issues to Address,code,student7.cpp
+student7_Result,0.0,100,❌ Evaluation failed to produce JSON output.,code,student7.cpp
+student8_Result,0.0,100,## Issues to Address,code,student8.cpp
+student8_Result,0.0,100,❌ Evaluation failed to produce JSON output.,code,student8.cpp
+student9_Result,0.0,100,## Issues to Address,code,student9.cpp
+student9_Result,0.0,100,❌ Evaluation failed to produce JSON output.,code,student9.cpp

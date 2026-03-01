@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Dict, List, Optional
 
 from ..agents.aggregator_agent import AggregatorAgent
@@ -9,6 +10,9 @@ from ..utils.file_parser import (
     read_submissions_by_type,
 )
 from ..utils.rubric import Rubric
+
+# Max concurrent evaluation workers — keeps Gemini API rate limits safe
+_MAX_WORKERS = 5
 
 
 class Orchestrator:
@@ -81,47 +85,45 @@ class Orchestrator:
         submissions: Dict[str, str],
         problem_statement: Optional[str] = None,
     ) -> Dict[str, Dict[str, Any]]:
-        """
-        Evaluate code-only submissions.
+        """Evaluate code submissions concurrently."""
 
-        Args:
-            submissions: Dict of filename to code content
-            problem_statement: Problem description for context
-
-        Returns:
-            Results mapped to student names
-        """
-        results = {}
-
-        for filename, code in submissions.items():
+        def _eval_one(filename: str, code: str):
             student_name = get_student_name_from_filename(filename)
-
-            # Prepare input for code agent
             code_criteria = self.rubric.get_criteria("code")
             code_weights = {k: v.get("weight", 0.25) for k, v in code_criteria.items()}
             agent_input = {
                 "problem_statement": problem_statement or "",
-                "rubric": {"weights": code_weights},
+                "rubric": {"weights": code_weights, "criteria": code_criteria},
                 "student_code": code,
-                "filename": filename,  # Add filename for language detection
+                "filename": filename,
             }
-
-            # Evaluate with code agent
             code_output = self.code_agent.evaluate(agent_input)
-
-            # Aggregate (single agent, so just pass through)
             aggregator_input = {
                 "agent_outputs": [code_output],
                 "rubric": {"weights": [1.0]},
             }
             final_result = self.aggregator_agent.evaluate(aggregator_input)
+            return student_name, {"file": filename, "assignment_type": "code", **final_result}
 
-            results[student_name] = {
-                "file": filename,
-                "assignment_type": "code",
-                **final_result,
-            }
-
+        results: Dict[str, Any] = {}
+        workers = min(_MAX_WORKERS, max(1, len(submissions)))
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            futures = {executor.submit(_eval_one, fn, code): fn for fn, code in submissions.items()}
+            for future in as_completed(futures):
+                fn = futures[future]
+                try:
+                    student_name, result = future.result()
+                    results[student_name] = result
+                    print(f"  ✓ Evaluated: {fn}")
+                except Exception as e:
+                    print(f"  ✗ Error evaluating {fn}: {e}")
+                    results[get_student_name_from_filename(fn)] = {
+                        "file": fn,
+                        "assignment_type": "code",
+                        "final_score": 0,
+                        "max_score": 100,
+                        "combined_feedback": [f"Evaluation error: {e}"],
+                    }
         return results
 
     def _evaluate_content_submissions(

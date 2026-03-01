@@ -9,7 +9,9 @@ interface FileUploadProps {
 }
 
 export interface FileUploadData {
+  uploadMethod: 'local' | 'drive'
   files: File[]
+  driveUrl: string
   problemStatement: string
   assignmentType: 'code' | 'content' | 'mixed'
   rubric: string | null
@@ -29,6 +31,9 @@ export default function FileUpload({ onSubmit, onFileChange, loading }: FileUplo
   const [rubricText, setRubricText] = useState('')
   const [rubricFile, setRubricFile] = useState<File | null>(null)
   const [errors, setErrors] = useState<string[]>([])
+
+  const [uploadMethod, setUploadMethod] = useState<'local' | 'drive'>('local')
+  const [driveUrl, setDriveUrl] = useState('')
 
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault()
@@ -96,7 +101,14 @@ export default function FileUpload({ onSubmit, onFileChange, loading }: FileUplo
     e.preventDefault()
 
     const formErrors: string[] = []
-    if (files.length === 0) formErrors.push('Please upload at least one student submission')
+
+    if (uploadMethod === 'local') {
+      if (files.length === 0) formErrors.push('Please upload at least one student submission')
+    } else {
+      if (!driveUrl || !driveUrl.includes('drive.google.com/drive/folders/')) {
+        formErrors.push('Please enter a valid Google Drive Folder URL')
+      }
+    }
 
     // Relaxed validation: let backend handle parsing text -> json if necessary
 
@@ -120,6 +132,8 @@ export default function FileUpload({ onSubmit, onFileChange, loading }: FileUplo
 
     if (onSubmit) {
       onSubmit({
+        uploadMethod,
+        driveUrl,
         files,
         problemStatement,
         assignmentType,
@@ -167,84 +181,132 @@ export default function FileUpload({ onSubmit, onFileChange, loading }: FileUplo
                 </span>
               </div>
 
-              <div
-                onDragEnter={handleDrag}
-                onDragLeave={handleDrag}
-                onDragOver={handleDrag}
-                onDrop={handleDrop}
-                className={`relative group cursor-pointer transition-all duration-300 ease-in-out border-2 border-dashed rounded-xl h-64 flex flex-col items-center justify-center text-center p-8 ${dragActive
-                  ? 'border-indigo-500 bg-indigo-500/10 scale-[1.02]'
-                  : 'border-slate-600 hover:border-indigo-400 bg-slate-800/30 hover:bg-slate-800/50'
-                  }`}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  onChange={(e) => handleFileSelect(e.target.files)}
-                  multiple
-                  accept=".py,.cpp,.cc,.cxx,.h,.hpp,.txt,.pdf"
-                  className="hidden"
-                />
-
-                <div className={`transition-transform duration-300 ${dragActive ? 'scale-110' : 'group-hover:scale-110'}`}>
-                  <div className="w-16 h-16 mb-4 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
-                    <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                    </svg>
-                  </div>
-                </div>
-
-                <h3 className="text-lg font-semibold text-white mb-2">
-                  {dragActive ? 'Drop files now' : 'Click or Drag files'}
-                </h3>
-                <p className="text-sm text-slate-400 max-w-xs mx-auto">
-                  Upload Python (.py), C++ (.cpp, .cc, .cxx, .h, .hpp), Text (.txt), or PDF (.pdf) files to begin evaluation
-                </p>
+              <div className="flex bg-slate-800 rounded-lg p-1 border border-slate-700 mb-6">
+                <button
+                  type="button"
+                  onClick={() => setUploadMethod('local')}
+                  className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all ${uploadMethod === 'local'
+                    ? 'bg-indigo-500 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                    }`}
+                >
+                  Local Files
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUploadMethod('drive')}
+                  className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all ${uploadMethod === 'drive'
+                    ? 'bg-indigo-500 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                    }`}
+                >
+                  Google Drive
+                </button>
               </div>
 
-              {files.length > 0 && (
-                <div className="mt-6 space-y-3">
-                  <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">
-                    Selected Files ({files.length})
-                  </p>
-                  <div className="max-h-60 overflow-y-auto pr-2 space-y-2 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
-                    {files.map((file, idx) => (
-                      <div
-                        key={idx}
-                        className="group flex items-center justify-between p-3 bg-slate-800/50 hover:bg-slate-700/50 rounded-lg border border-slate-700 transition-colors"
-                      >
-                        <div className="flex items-center gap-3 overflow-hidden">
-                          <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center flex-shrink-0">
-                            <span className="text-lg">
-                              {file.name.endsWith('.py') ? '🐍' :
-                                file.name.match(/\.(cpp|cc|cxx|h|hpp)$/i) ? '⚙️' :
-                                  file.name.endsWith('.pdf') ? '📕' : '📄'}
-                            </span>
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-slate-200 truncate group-hover:text-white transition-colors">
-                              {file.name}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {(file.size / 1024).toFixed(1)} KB
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            removeFile(idx)
-                          }}
-                          className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-all"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          </svg>
-                        </button>
+              {uploadMethod === 'local' ? (
+                <>
+                  <div
+                    onDragEnter={handleDrag}
+                    onDragLeave={handleDrag}
+                    onDragOver={handleDrag}
+                    onDrop={handleDrop}
+                    className={`relative group cursor-pointer transition-all duration-300 ease-in-out border-2 border-dashed rounded-xl h-64 flex flex-col items-center justify-center text-center p-8 ${dragActive
+                      ? 'border-indigo-500 bg-indigo-500/10 scale-[1.02]'
+                      : 'border-slate-600 hover:border-indigo-400 bg-slate-800/30 hover:bg-slate-800/50'
+                      }`}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      onChange={(e) => handleFileSelect(e.target.files)}
+                      multiple
+                      accept=".py,.cpp,.cc,.cxx,.h,.hpp,.txt,.pdf"
+                      className="hidden"
+                    />
+
+                    <div className={`transition-transform duration-300 ${dragActive ? 'scale-110' : 'group-hover:scale-110'}`}>
+                      <div className="w-16 h-16 mb-4 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
+                        <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                        </svg>
                       </div>
-                    ))}
+                    </div>
+
+                    <h3 className="text-lg font-semibold text-white mb-2">
+                      {dragActive ? 'Drop files now' : 'Click or Drag files'}
+                    </h3>
+                    <p className="text-sm text-slate-400 max-w-xs mx-auto">
+                      Upload Python (.py), C++ (.cpp, .cc, .cxx, .h, .hpp), Text (.txt), or PDF (.pdf) files to begin evaluation
+                    </p>
+                  </div>
+
+                  {files.length > 0 && (
+                    <div className="mt-6 space-y-3">
+                      <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">
+                        Selected Files ({files.length})
+                      </p>
+                      <div className="max-h-60 overflow-y-auto pr-2 space-y-2 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
+                        {files.map((file, idx) => (
+                          <div
+                            key={idx}
+                            className="group flex items-center justify-between p-3 bg-slate-800/50 hover:bg-slate-700/50 rounded-lg border border-slate-700 transition-colors"
+                          >
+                            <div className="flex items-center gap-3 overflow-hidden">
+                              <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center flex-shrink-0">
+                                <span className="text-lg">
+                                  {file.name.endsWith('.py') ? '🐍' :
+                                    file.name.match(/\.(cpp|cc|cxx|h|hpp)$/i) ? '⚙️' :
+                                      file.name.endsWith('.pdf') ? '📕' : '📄'}
+                                </span>
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-slate-200 truncate group-hover:text-white transition-colors">
+                                  {file.name}
+                                </p>
+                                <p className="text-xs text-slate-500">
+                                  {(file.size / 1024).toFixed(1)} KB
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                removeFile(idx)
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-all"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-4 animate-fade-in mt-4">
+                  <div className="relative">
+                    <input
+                      type="url"
+                      value={driveUrl}
+                      onChange={(e) => setDriveUrl(e.target.value)}
+                      placeholder="https://drive.google.com/drive/folders/..."
+                      className="w-full px-4 py-3 bg-slate-950/50 border border-slate-700 rounded-xl text-slate-300 placeholder-slate-500 font-mono text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+                    />
+                  </div>
+                  <div className="p-4 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-sm text-indigo-200">
+                    <p className="flex gap-2 items-start">
+                      <span className="text-lg">⚠️</span>
+                      <span>
+                        Directory must be <strong>Publicly Accessible</strong> ("Anyone with the link can view").
+                        Files directly inside the folder will be downloaded and evaluated.
+                      </span>
+                    </p>
                   </div>
                 </div>
               )}
@@ -399,6 +461,7 @@ export default function FileUpload({ onSubmit, onFileChange, loading }: FileUplo
                 setProblemStatement('')
                 setRubricText('')
                 setRubricFile(null)
+                setDriveUrl('')
                 setErrors([])
                 if (fileInputRef.current) fileInputRef.current.value = ''
                 if (rubricInputRef.current) rubricInputRef.current.value = ''
@@ -409,7 +472,7 @@ export default function FileUpload({ onSubmit, onFileChange, loading }: FileUplo
             </button>
             <button
               type="submit"
-              disabled={loading || files.length === 0}
+              disabled={loading || (uploadMethod === 'local' && files.length === 0) || (uploadMethod === 'drive' && !driveUrl)}
               className="flex-1 px-8 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-sm font-bold rounded-xl shadow-lg shadow-indigo-500/25 transition-all transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-2"
             >
               {loading ? (

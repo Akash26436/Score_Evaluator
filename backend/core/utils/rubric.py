@@ -99,15 +99,7 @@ class Rubric:
         if not isinstance(dimensions, dict):
             raise ValueError("'dimensions' must be a dictionary")
 
-        # Validate required dimensions
-        required_dimensions = {"code", "content"}
-        found_dimensions = set(dimensions.keys())
 
-        if not required_dimensions.issubset(found_dimensions):
-            missing = required_dimensions - found_dimensions
-            raise ValueError(
-                f"Rubric missing required dimensions: {missing}"
-            )
 
         # Validate each dimension
         total_weight = 0

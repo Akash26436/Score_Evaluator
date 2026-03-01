@@ -3,7 +3,7 @@ Main entry point for evaluation orchestrator.
 Demonstrates a complete workflow: load rubric, read submissions, evaluate, report results.
 """
 
-from controller.orchestrator import Orchestrator
+from backend.core.controller.orchestrator import Orchestrator
 from utils.rubric import Rubric
 from utils.csv_export import export_results_to_csv, export_results_to_detailed_csv
 

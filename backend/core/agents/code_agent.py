@@ -36,126 +36,94 @@ class CodeEvaluationAgent(EvaluationAgent):
 
     def evaluate(self, input_data: Any) -> Dict[str, Any]:
         """
-        Evaluate student code through static analysis.
-
-        Args:
-            input_data: Dictionary containing:
-                - problem_statement (str): The coding problem
-                - rubric (dict): Evaluation criteria with weights
-                - student_code (str): The student's code submission
-
-        Returns:
-            Dictionary with:
-                - score: Total evaluation score
-                - max_score: Maximum possible score
-                - feedback: List of learning-oriented feedback strings
+        Evaluate student code through specific LLM AutoGrader prompts.
         """
         problem_statement = input_data.get("problem_statement", "")
         rubric = input_data.get("rubric", {})
         student_code = input_data.get("student_code", "")
         filename = input_data.get("filename", "")
 
-        language = self._detect_language(student_code, filename)
-
         feedback = []
-        scores = {}
 
-        # Analyze approach relevance
-        approach_score = self._evaluate_approach(
-            student_code, problem_statement, feedback, language
-        )
-        scores["approach"] = approach_score
-
-        # TRUE HARD IRRELEVANCE GATE
-        verdict = getattr(self, "_last_relevance_verdict", "UNCERTAIN")
-        if verdict == "IRRELEVANT" or approach_score == 0:
-            if self.llm_service.enabled:
-                llm_feedback = self.llm_service.generate_semantic_feedback(
-                    context_type="code",
-                    submission_content=student_code,
-                    rubric_context=(
-                        "The submission is irrelevant. "
-                        "Explain briefly what the code does, then explain how the assigned problem should be solved."
-                    ),
-                    deterministic_findings=[], # Zero deterministic noise
-                    missing_concepts=[],
-                    relevance_status="IRRELEVANT",
-                    evaluation_mode="TEACHING"
-                )
-
-                return {
-                    "score": 0,
-                    "max_score": 100,
-                    "feedback": [] if not llm_feedback else (["LLM Explanation:"] + llm_feedback)
-                }
-
+        if not self.llm_service.enabled:
             return {
                 "score": 0,
                 "max_score": 100,
-                "feedback": ["❌ Irrelevant submission. This code does not attempt the assigned problem."]
+                "feedback": ["LLM is disabled. Cannot run specific prompt evaluations."]
             }
 
-        # Determine Relevance Multiplier
-        # Natural Gate: Scale other rewards based on approach relevance
-        if approach_score >= 60:
-            relevance_multiplier = 1.0
-        else:
-            relevance_multiplier = approach_score / 60.0
+        # Step 1: DriveSubmissionValidator
+        validator_output = self.llm_service.validate_submission(filename, student_code)
         
-        # Analyze readability
-        readability_raw = self._evaluate_readability(student_code, feedback, language)
-        # Readability gets minimal credit (capped at 10%) if irrelevant, otherwise scaled by relevance
-        if approach_score == 0:
-            scores["readability"] = min(readability_raw, 10)
-        else:
-            scores["readability"] = readability_raw * relevance_multiplier
-        
-        # Analyze structure - ONLY rewarded if relevant
-        structure_raw = self._evaluate_structure(student_code, feedback, language)
-        scores["structure"] = structure_raw * relevance_multiplier
-        
-        # Analyze visible effort - ONLY rewarded if relevant
-        effort_raw = self._evaluate_effort(student_code, feedback, language)
-        scores["effort"] = effort_raw * relevance_multiplier
-
-        if approach_score == 0:
-            feedback.append("Evaluation Note: Non-relevant submission. Effort and structure rewards are withheld.")
-
-        # Calculate total score
-        weights = rubric.get("weights", {
-            "approach": 0.4,
-            "readability": 0.2,
-            "structure": 0.2,
-            "effort": 0.2,
-        })
-
-        total_score = sum(scores.get(k, 0) * v for k, v in weights.items())
-        max_score = sum(weights.values()) * 100  # Assume each category is out of 100
-
-        # Integrate LLM Feedback (Step 2, 4, 5)
-        if self.llm_service.enabled:
-            # Collect missing concepts for semantic explanation (Step 4)
-            missing_concepts = getattr(self, "_last_missing_concepts", [])
+        if validator_output:
+            status = validator_output.get("submission_status", "REJECTED")
+            reason = validator_output.get("reason", "Unknown reason")
+            student_name = validator_output.get("student_name")
+            roll_number = validator_output.get("roll_number")
             
-            # Collect deterministic findings for context
-            findings = [f for f in feedback if f.startswith("✓") or f.startswith("→") or f.startswith("❌")]
+            if status == "REJECTED":
+                return {
+                    "score": 0,
+                    "max_score": 100,
+                    "feedback": [f"❌ VALIDATION REJECTED: {reason}"]
+                }
             
-            llm_feedback = self.llm_service.generate_semantic_feedback(
+            feedback.append(f"✓ VALIDATION ACCEPTED: {reason}")
+            if student_name and roll_number:
+                feedback.append(f"Identified Student: {student_name} ({roll_number})")
+        
+        # Step 2: Grader (Generic based on user rubric)
+        criteria = rubric.get("criteria", {})
+        if criteria:
+            grading_output = self.llm_service.grade_code_generic(student_code, problem_statement, criteria)
+            feedback_prefix = "✓ GRADING"
+        else:
+            # Fallback to the specific stack grader if no criteria provided
+            grading_output = self.llm_service.grade_stack_array(student_code)
+            feedback_prefix = "✓ STACK_GRADER"
+        
+        if grading_output:
+            score = grading_output.get("marks_obtained", 0)
+            max_score = grading_output.get("max_marks", 100)
+            verdict = grading_output.get("final_verdict", "UNKNOWN")
+            detailed_feedback = grading_output.get("detailed_feedback", "")
+            missing_concepts = grading_output.get("missing_concepts", [])
+            concepts_detected = grading_output.get("concepts_detected", [])
+            
+            feedback.append(f"{feedback_prefix}: {verdict}")
+            if concepts_detected:
+                feedback.append(f"✓ Concepts Found: {', '.join(concepts_detected)}")
+            if missing_concepts:
+                feedback.append(f"❌ Concepts Missing: {', '.join(missing_concepts)}")
+            
+            feedback.append(f"Feedback: {detailed_feedback}")
+            
+            # Step 3: Semantic Evaluator (gemini feedback generation)
+            findings = [f for f in feedback if f.startswith("✓") or f.startswith("❌")]
+            semantic_feedback = self.llm_service.generate_semantic_feedback(
                 context_type="code",
                 submission_content=student_code,
-                rubric_context=str(rubric),
+                rubric_context=json.dumps(rubric),
                 deterministic_findings=findings,
                 missing_concepts=missing_concepts,
-                relevance_status=getattr(self, "_last_relevance_verdict", "UNCERTAIN")
+                relevance_status="RELEVANT" if verdict == "CORRECT" else "PARTIAL",
+                evaluation_mode="EVALUATION"
             )
             
-            if llm_feedback:
-                feedback = ["LLM Explanation:"] + llm_feedback
+            if semantic_feedback:
+                feedback.append("--- Detailed LLM Analysis ---")
+                feedback.extend(semantic_feedback)
+                
+            return {
+                "score": score,
+                "max_score": max_score,
+                "feedback": feedback
+            }
 
         return {
-            "score": round(total_score, 2),
-            "max_score": max_score,
-            "feedback": feedback,
+            "score": 0,
+            "max_score": 100,
+            "feedback": ["❌ Evaluation failed to produce JSON output."]
         }
 
     def _evaluate_approach(

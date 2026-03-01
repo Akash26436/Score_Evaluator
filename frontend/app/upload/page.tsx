@@ -16,38 +16,50 @@ export default function UploadPage() {
 
   const handleFileUploadSubmit = async (data: FileUploadData) => {
     setLoading(true)
-    setMessage('Submitting evaluation request...')
+    const isDrive = data.uploadMethod === 'drive'
+    setMessage(
+      isDrive
+        ? '⏳ Downloading files from Google Drive and evaluating — this may take several minutes for large folders...'
+        : 'Submitting evaluation request...'
+    )
     setMessageType('info')
 
     try {
-      // Create FormData for multipart request
-      const formData = new FormData()
+      let endpoint = `${API_BASE_URL}/api/evaluate`
+      let bodyData: FormData | URLSearchParams
 
-      // Add files
-      data.files.forEach((file) => {
-        formData.append('files', file)
-      })
-
-      // Use the user-selected assignment type
-      formData.append('assignment_type', data.assignmentType)
-
-      if (data.problemStatement) {
-        formData.append('problem_statement', data.problemStatement)
+      if (data.uploadMethod === 'local') {
+        const formData = new FormData()
+        data.files.forEach((file) => formData.append('files', file))
+        formData.append('assignment_type', data.assignmentType)
+        if (data.problemStatement) formData.append('problem_statement', data.problemStatement)
+        if (data.rubric) formData.append('rubric_content', data.rubric)
+        bodyData = formData
+      } else {
+        endpoint = `${API_BASE_URL}/api/evaluate/drive`
+        // Use FormData for consistency with form variables in FastAPI
+        const formData = new FormData()
+        formData.append('drive_url', data.driveUrl)
+        formData.append('assignment_type', data.assignmentType)
+        if (data.problemStatement) formData.append('problem_statement', data.problemStatement)
+        if (data.rubric) formData.append('rubric_content', data.rubric)
+        bodyData = formData
       }
 
-      if (data.rubric) {
-        formData.append('rubric_content', data.rubric)
+      // Call backend API — use longer timeout for Drive (15 min)
+      const timeoutMs = data.uploadMethod === 'drive' ? 15 * 60 * 1000 : 5 * 60 * 1000
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
+      let res: Response
+      try {
+        res = await fetch(endpoint, {
+          method: 'POST',
+          body: bodyData,
+          signal: controller.signal,
+        })
+      } finally {
+        clearTimeout(timeoutId)
       }
-
-      // Log for debugging
-      console.log('Submitting assignment_type:', data.assignmentType);
-      console.log('Files:', data.files.map(f => f.name));
-
-      // Call backend API
-      const res = await fetch(`${API_BASE_URL}/api/evaluate`, {
-        method: 'POST',
-        body: formData,
-      })
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}))
